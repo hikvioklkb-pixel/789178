@@ -1,6 +1,7 @@
 name: decompile
 
 on:
+  push:
   workflow_dispatch:
 
 jobs:
@@ -11,18 +12,19 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
+          dotnet-version: '8.0.x'
 
-      - name: Install ILSpy CLI
+      - name: Install ILSpy
         run: dotnet tool install -g ilspycmd
 
       - name: Decompile
         run: |
           export PATH="$PATH:$HOME/.dotnet/tools"
           ilspycmd --version
+          ls -l
           mkdir -p out
           ilspycmd -p -o out Elytron.dll
-          ls -R out | head -50
+          ls -R out | head -40
 
       - uses: actions/upload-artifact@v4
         with:
