@@ -1,0 +1,54 @@
+name: build-elytron
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Get API
+        run: git clone --depth 1 -b SCAPI1.9 https://gitee.com/SC-SPM/SurvivalcraftApi.git api
+
+      - name: Build API
+        run: |
+          SURV=$(find api -name Survivalcraft.csproj | head -1)
+          echo "Survivalcraft: $SURV"
+          dotnet build "$SURV" -c Release -nowarn:NU1902,NU1903
+
+      - name: Fix file names
+        run: |
+          shopt -s nullglob
+          for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
+          if [ -f Elytron.txt ]; then cp Elytron.txt Elytron.csproj; fi
+          echo "--- 根目录"
+          ls -l
+          echo "--- src"
+          ls -l src
+
+      - name: Build mod
+        run: |
+          BIN=$(dirname "$(find api -path '*bin/Release*' -name Survivalcraft.dll | head -1)")
+          echo "API bin: $BIN"
+          dotnet build Elytron.csproj -c Release -p:ApiBin=$PWD/$BIN -o out --nologo
+
+      - name: Pack netmod
+        run: |
+          mkdir -p pack
+          cp out/Elytron.dll pack/
+          if [ -d Assets ]; then cp -r Assets/. pack/; fi
+          cd pack && zip -r ../Elytron.netmod .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Elytron-build
+          path: |
+            out/Elytron.dll
+            Elytron.netmod
