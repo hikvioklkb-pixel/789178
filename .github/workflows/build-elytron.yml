@@ -23,6 +23,15 @@ jobs:
           echo "Survivalcraft: $SURV"
           dotnet build "$SURV" -c Release -nowarn:NU1902,NU1903
 
+      - name: Debug API names
+        run: |
+          echo "=== OnPlayerSpawned ==="
+          grep -rn "OnPlayerSpawned" api --include=*.cs | head -20
+          echo "=== SpawnMode ==="
+          grep -rn "SpawnMode" api --include=*.cs | head -40
+          echo "=== ModLoader virtual On ==="
+          grep -rn "virtual bool On" api --include=*.cs | head -40
+
       - name: Prepare sources
         run: |
           set -e
@@ -38,6 +47,7 @@ jobs:
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
