@@ -23,14 +23,49 @@ jobs:
           echo "Survivalcraft: $SURV"
           dotnet build "$SURV" -c Release -nowarn:NU1902,NU1903
 
-      - name: Fix file names
+      - name: Prepare sources
         run: |
+          set -e
+          if [ ! -d src ] || [ -z "$(ls -A src)" ]; then
+            echo "== src 为空，从 elytron-src.zip 解压 =="
+            rm -rf src tmp_src
+            mkdir -p src
+            unzip -o elytron-src.zip -d tmp_src
+            find tmp_src -name '*.cs' -exec cp {} src/ \;
+          fi
+
+          echo "== 修反编译产物（幂等，已改过的不会变）=="
+          [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
+          [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
+          [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
+
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
-          if [ -f Elytron.txt ]; then cp Elytron.txt Elytron.csproj; fi
-          echo "--- 根目录"
-          ls -l
-          echo "--- src"
+
+          cat > Elytron.csproj <<'EOF'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <TargetFramework>net10.0</TargetFramework>
+              <AssemblyName>Elytron</AssemblyName>
+              <RootNamespace>Elytron</RootNamespace>
+              <LangVersion>latest</LangVersion>
+              <ImplicitUsings>disable</ImplicitUsings>
+              <Nullable>disable</Nullable>
+              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+            </PropertyGroup>
+            <ItemGroup>
+              <Compile Include="src/*.cs" />
+            </ItemGroup>
+            <ItemGroup>
+              <ApiDll Include="$(ApiBin)/*.dll" />
+              <Reference Include="@(ApiDll)"><Private>false</Private></Reference>
+            </ItemGroup>
+          </Project>
+          EOF
+
+          echo "== src 里的文件 =="
           ls -l src
 
       - name: Build mod
