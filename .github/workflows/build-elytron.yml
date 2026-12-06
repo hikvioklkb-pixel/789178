@@ -15,22 +15,29 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Get API
-        run: git clone --depth 1 -b SCAPI1.9 https://gitee.com/SC-SPM/SurvivalcraftApi.git api
+        run: |
+          git config --global http.version HTTP/1.1
+          git config --global http.postBuffer 524288000
+          ok=0
+          for i in 1 2 3 4 5; do
+            echo "== 第 $i 次克隆 =="
+            rm -rf api
+            if git clone --depth 1 --single-branch -b SCAPI1.9 https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
+              ok=1
+              break
+            fi
+            echo "失败，10 秒后重试"
+            sleep 10
+          done
+          if [ "$ok" != "1" ]; then echo "克隆多次失败"; exit 1; fi
+          ls api
+          test -d api/Survivalcraft && echo "API 源码就位"
 
       - name: Build API
         run: |
           SURV=$(find api -name Survivalcraft.csproj | head -1)
           echo "Survivalcraft: $SURV"
           dotnet build "$SURV" -c Release -nowarn:NU1902,NU1903
-
-      - name: Debug API names
-        run: |
-          echo "=== OnPlayerSpawned ==="
-          grep -rn "OnPlayerSpawned" api --include=*.cs | head -20
-          echo "=== SpawnMode ==="
-          grep -rn "SpawnMode" api --include=*.cs | head -40
-          echo "=== ModLoader virtual On ==="
-          grep -rn "virtual bool On" api --include=*.cs | head -40
 
       - name: Prepare sources
         run: |
