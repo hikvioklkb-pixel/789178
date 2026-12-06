@@ -48,6 +48,7 @@ jobs:
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
+          [ -f src/ElytronModLoader.cs ] && sed -i 's/public override bool OnPlayerSpawned(SpawnMode spawnMode/public override bool OnPlayerSpawned(PlayerData.SpawnMode spawnMode/' src/ElytronModLoader.cs
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
