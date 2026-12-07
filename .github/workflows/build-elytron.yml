@@ -21,13 +21,14 @@ jobs:
           for i in 1 2 3 4 5; do
             echo "== 第 $i 次克隆 =="
             rm -rf api
-            if git clone --depth 1 --single-branch -b SCAPI1.9 https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
+            if git clone --depth 1 --single-branch -b API_1.9.5.1_MP https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
               ok=1
               break
             fi
             sleep 10
           done
           if [ "$ok" != "1" ]; then echo "克隆失败"; exit 1; fi
+          ls api
 
       - name: Build API
         run: |
@@ -55,8 +56,6 @@ jobs:
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
-
-          echo "== src 里的文件 =="
           ls -l src
 
       - name: Build mod
