@@ -30,7 +30,6 @@ jobs:
             sleep 10
           done
           if [ "$ok" != "1" ]; then echo "克隆多次失败"; exit 1; fi
-          ls api
           test -d api/Survivalcraft && echo "API 源码就位"
 
       - name: Build API
@@ -50,7 +49,7 @@ jobs:
             find tmp_src -name '*.cs' -exec cp {} src/ \;
           fi
 
-          echo "== 修反编译产物（幂等，已改过的不会变）=="
+          echo "== 修反编译产物（幂等）=="
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
@@ -85,6 +84,22 @@ jobs:
 
           echo "== src 里的文件 =="
           ls -l src
+
+      - name: Diagnose types
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('src/ElytronModLoader.cs')
+          s = p.read_text(encoding='utf-8')
+          old = "\t\tactions.Add(() =>\n\t\t{\n\t\t});"
+          new = "\t\tactions.Add(() =>\n\t\t{\n\t\t\tSystem.Type[] ts;\n\t\t\ttry { ts = typeof(ElytronModLoader).Assembly.GetTypes(); }\n\t\t\tcatch (System.Reflection.ReflectionTypeLoadException rtle) {\n\t\t\t\tforeach (System.Exception le in rtle.LoaderExceptions) Log.Error(\"[Elytron] loader: \" + le);\n\t\t\t\tts = System.Array.FindAll(rtle.Types, t => t != null);\n\t\t\t}\n\t\t\tforeach (System.Type t in ts) {\n\t\t\t\tLog.Information(\"[Elytron] type: \" + t.FullName);\n\t\t\t\tif (!t.IsSubclassOf(typeof(Block))) continue;\n\t\t\t\ttry { System.Activator.CreateInstance(t); Log.Information(\"[Elytron] ok: \" + t.Name); }\n\t\t\t\tcatch (System.Exception e) { Log.Error(\"[Elytron] fail \" + t.Name + \": \" + e); }\n\t\t\t}\n\t\t});"
+          if old in s:
+              s = s.replace(old, new)
+              print("patched diag")
+          else:
+              print("WARN: pattern not found")
+          p.write_text(s, encoding='utf-8')
+          PY
 
       - name: Build mod
         run: |
