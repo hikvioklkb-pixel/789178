@@ -18,22 +18,36 @@ jobs:
         run: |
           git config --global http.version HTTP/1.1
           ok=0
-          for i in 1 2 3 4 5; do
-            echo "== 第 $i 次克隆 =="
+          for i in 1 2 3; do
+            echo "== 克隆联机版源码 x26.06.19（第 $i 次）=="
             rm -rf api
-            if git clone --depth 1 --single-branch -b API_1.9.5.1_MP https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
+            if git clone --depth 1 --single-branch -b x26.06.19 https://gitee.com/SC-SPM/SurvivalcraftNet.git api; then
               ok=1
               break
             fi
             sleep 10
           done
-          if [ "$ok" != "1" ]; then echo "克隆失败"; exit 1; fi
-          ls api
+
+          if [ "$ok" = "1" ] && ! find api -name Survivalcraft.csproj | grep -q .; then
+            echo "联机版仓库里没有 Survivalcraft.csproj，回退到插件版 MP API"
+            ok=0
+          fi
+
+          if [ "$ok" != "1" ]; then
+            rm -rf api
+            git clone --depth 1 --single-branch -b API_1.9.5.1_MP https://gitee.com/SC-SPM/SurvivalcraftApi.git api
+          fi
+
+          echo "=== api 目录结构 ==="
+          find api -maxdepth 2 -type d | head -40
+          echo "=== csproj 列表 ==="
+          find api -name '*.csproj' | head -20
 
       - name: Build API
         run: |
           SURV=$(find api -name Survivalcraft.csproj | head -1)
           echo "Survivalcraft: $SURV"
+          if [ -z "$SURV" ]; then echo "没找到 Survivalcraft.csproj，停止"; exit 1; fi
           dotnet build "$SURV" -c Release -nowarn:NU1902,NU1903
 
       - name: Prepare sources
