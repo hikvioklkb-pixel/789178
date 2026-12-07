@@ -12,7 +12,8 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '9.0.x'
+
 
       - name: Get API
         run: |
@@ -60,7 +61,7 @@ jobs:
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
 
           cat > Elytron.csproj <<'EOF'
-          <Project Sdk="Microsoft.NET.Sdk">
+           <TargetFramework>net9.0</TargetFramework>
             <PropertyGroup>
               <TargetFramework>net10.0</TargetFramework>
               <AssemblyName>Elytron</AssemblyName>
