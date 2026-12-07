@@ -12,13 +12,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '9.0.x'
-
+          dotnet-version: '10.0.x'
 
       - name: Get API
         run: |
           git config --global http.version HTTP/1.1
-          git config --global http.postBuffer 524288000
           ok=0
           for i in 1 2 3 4 5; do
             echo "== 第 $i 次克隆 =="
@@ -27,11 +25,9 @@ jobs:
               ok=1
               break
             fi
-            echo "失败，10 秒后重试"
             sleep 10
           done
-          if [ "$ok" != "1" ]; then echo "克隆多次失败"; exit 1; fi
-          test -d api/Survivalcraft && echo "API 源码就位"
+          if [ "$ok" != "1" ]; then echo "克隆失败"; exit 1; fi
 
       - name: Build API
         run: |
@@ -60,47 +56,8 @@ jobs:
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
 
-          cat > Elytron.csproj <<'EOF'
-           <TargetFramework>net9.0</TargetFramework>
-            <PropertyGroup>
-              <TargetFramework>net10.0</TargetFramework>
-              <AssemblyName>Elytron</AssemblyName>
-              <RootNamespace>Elytron</RootNamespace>
-              <LangVersion>latest</LangVersion>
-              <ImplicitUsings>disable</ImplicitUsings>
-              <Nullable>disable</Nullable>
-              <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-              <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-            </PropertyGroup>
-            <ItemGroup>
-              <Compile Include="src/*.cs" />
-            </ItemGroup>
-            <ItemGroup>
-              <ApiDll Include="$(ApiBin)/*.dll" />
-              <Reference Include="@(ApiDll)"><Private>false</Private></Reference>
-            </ItemGroup>
-          </Project>
-          EOF
-
           echo "== src 里的文件 =="
           ls -l src
-
-      - name: Diagnose types
-        run: |
-          python3 - <<'PY'
-          import pathlib
-          p = pathlib.Path('src/ElytronModLoader.cs')
-          s = p.read_text(encoding='utf-8')
-          old = "\t\tactions.Add(() =>\n\t\t{\n\t\t});"
-          new = "\t\tactions.Add(() =>\n\t\t{\n\t\t\tSystem.Type[] ts;\n\t\t\ttry { ts = typeof(ElytronModLoader).Assembly.GetTypes(); }\n\t\t\tcatch (System.Reflection.ReflectionTypeLoadException rtle) {\n\t\t\t\tforeach (System.Exception le in rtle.LoaderExceptions) Log.Error(\"[Elytron] loader: \" + le);\n\t\t\t\tts = System.Array.FindAll(rtle.Types, t => t != null);\n\t\t\t}\n\t\t\tforeach (System.Type t in ts) {\n\t\t\t\tLog.Information(\"[Elytron] type: \" + t.FullName);\n\t\t\t\tif (!t.IsSubclassOf(typeof(Block))) continue;\n\t\t\t\ttry { System.Activator.CreateInstance(t); Log.Information(\"[Elytron] ok: \" + t.Name); }\n\t\t\t\tcatch (System.Exception e) { Log.Error(\"[Elytron] fail \" + t.Name + \": \" + e); }\n\t\t\t}\n\t\t});"
-          if old in s:
-              s = s.replace(old, new)
-              print("patched diag")
-          else:
-              print("WARN: pattern not found")
-          p.write_text(s, encoding='utf-8')
-          PY
 
       - name: Build mod
         run: |
