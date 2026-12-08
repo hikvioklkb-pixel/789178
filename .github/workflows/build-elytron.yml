@@ -17,17 +17,26 @@ jobs:
       - name: Get API
         run: |
           git config --global http.version HTTP/1.1
+          echo "=== 1.9 相关标签 ==="
+          git ls-remote --tags https://gitee.com/SC-SPM/SurvivalcraftApi.git | grep -iE "1\.9" | head -40 || true
+          echo "=== 1.9 相关分支 ==="
+          git ls-remote --heads https://gitee.com/SC-SPM/SurvivalcraftApi.git | grep -iE "1\.9" | head -20 || true
+
           ok=0
-          for i in 1 2 3; do
-            echo "== 第 $i 次克隆 =="
+          for TAG in API_1.9.3 API_1.9.3_MP SCAPI1.9; do
+            echo "== 尝试 $TAG =="
             rm -rf api
-            if git clone --depth 1 --single-branch -b API_1.9.5.1_MP https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
+            if git clone --depth 1 --single-branch -b "$TAG" https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
               ok=1
+              echo "使用 $TAG"
               break
             fi
-            sleep 10
+            sleep 5
           done
-          if [ "$ok" != "1" ]; then echo "克隆失败"; exit 1; fi
+          if [ "$ok" != "1" ]; then echo "全部克隆失败"; exit 1; fi
+
+          echo "=== 源码里的 API 版本 ==="
+          grep -m1 "APIVersionString" api/Survivalcraft/ModsManager/ModsManager.cs || true
 
       - name: Build API
         run: |
@@ -51,10 +60,14 @@ jobs:
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
           [ -f src/ElytronModLoader.cs ] && sed -i 's/public override bool OnPlayerSpawned(SpawnMode spawnMode/public override bool OnPlayerSpawned(PlayerData.SpawnMode spawnMode/' src/ElytronModLoader.cs
 
-          echo "== 把 RegisterHook 全部注释掉 =="
+          echo "== 注释 RegisterHook =="
           [ -f src/ElytronModLoader.cs ] && sed -i 's/^[[:space:]]*ModsManager\.RegisterHook(/\/\/ &/' src/ElytronModLoader.cs
-          echo "== 检查结果（应该每行前面有 //）=="
-          grep -n "RegisterHook" src/ElytronModLoader.cs || echo "没有找到 RegisterHook 行"
+
+          CNT=$(grep -c '^[[:space:]]*ModsManager\.RegisterHook' src/ElytronModLoader.cs || true)
+          CNT=${CNT:-0}
+          echo "未注释的 RegisterHook 行数: $CNT"
+          grep -n "RegisterHook" src/ElytronModLoader.cs || true
+          if [ "$CNT" != "0" ]; then echo "注释失败，终止"; exit 1; fi
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
