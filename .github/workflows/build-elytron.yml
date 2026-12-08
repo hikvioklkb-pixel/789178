@@ -19,54 +19,42 @@ jobs:
           git config --global http.version HTTP/1.1
           ok=0
           for i in 1 2 3; do
-            echo "== 克隆联机版源码 x26.06.19（第 $i 次）=="
+            echo "== 第 $i 次克隆 =="
             rm -rf api
-            if git clone --depth 1 --single-branch -b x26.06.19 https://gitee.com/SC-SPM/SurvivalcraftNet.git api; then
+            if git clone --depth 1 --single-branch -b API_1.9.5.1_MP https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
               ok=1
               break
             fi
             sleep 10
           done
-
-          if [ "$ok" = "1" ] && ! find api -name Survivalcraft.csproj | grep -q .; then
-            echo "联机版仓库里没有 Survivalcraft.csproj，回退到插件版 MP API"
-            ok=0
-          fi
-
-          if [ "$ok" != "1" ]; then
-            rm -rf api
-            git clone --depth 1 --single-branch -b API_1.9.5.1_MP https://gitee.com/SC-SPM/SurvivalcraftApi.git api
-          fi
-
-          echo "=== api 目录结构 ==="
-          find api -maxdepth 2 -type d | head -40
-          echo "=== csproj 列表 ==="
-          find api -name '*.csproj' | head -20
+          if [ "$ok" != "1" ]; then echo "克隆失败"; exit 1; fi
 
       - name: Build API
         run: |
           SURV=$(find api -name Survivalcraft.csproj | head -1)
           echo "Survivalcraft: $SURV"
-          if [ -z "$SURV" ]; then echo "没找到 Survivalcraft.csproj，停止"; exit 1; fi
           dotnet build "$SURV" -c Release -nowarn:NU1902,NU1903
 
       - name: Prepare sources
         run: |
           set -e
           if [ ! -d src ] || [ -z "$(ls -A src)" ]; then
-            echo "== src 为空，从 elytron-src.zip 解压 =="
             rm -rf src tmp_src
             mkdir -p src
             unzip -o elytron-src.zip -d tmp_src
             find tmp_src -name '*.cs' -exec cp {} src/ \;
           fi
 
-          echo "== 修反编译产物（幂等）=="
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
           [ -f src/ElytronModLoader.cs ] && sed -i 's/public override bool OnPlayerSpawned(SpawnMode spawnMode/public override bool OnPlayerSpawned(PlayerData.SpawnMode spawnMode/' src/ElytronModLoader.cs
+
+          echo "== 把 RegisterHook 全部注释掉 =="
+          [ -f src/ElytronModLoader.cs ] && sed -i 's/^[[:space:]]*ModsManager\.RegisterHook(/\/\/ &/' src/ElytronModLoader.cs
+          echo "== 检查结果（应该每行前面有 //）=="
+          grep -n "RegisterHook" src/ElytronModLoader.cs || echo "没有找到 RegisterHook 行"
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
