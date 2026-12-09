@@ -45,28 +45,58 @@ jobs:
             find tmp_src -name '*.cs' -exec cp {} src/ \;
           fi
 
-          echo "== 基础修补 =="
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
           [ -f src/ElytronModLoader.cs ] && sed -i 's/public override bool OnPlayerSpawned(SpawnMode spawnMode/public override bool OnPlayerSpawned(PlayerData.SpawnMode spawnMode/' src/ElytronModLoader.cs
-
-          echo "== 注释 RegisterHook =="
           [ -f src/ElytronModLoader.cs ] && sed -i 's/^[[:space:]]*ModsManager\.RegisterHook(/\/\/ &/' src/ElytronModLoader.cs
-
-          echo "== 注释 DictionaryForOtherMods 相关 =="
-          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)((ClothingData)clothingData)\.DictionaryForOtherMods/\1\/\/ &/' src/ElytraClothingBlock.cs
-          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)ComponentElytraAccessory\.RegisterAccessoryClothingData/\1\/\/ &/' src/ElytraClothingBlock.cs
-
-          echo "== 检查 =="
-          echo "RegisterHook 未注释行数: $(grep -c '^[[:space:]]*ModsManager\.RegisterHook' src/ElytronModLoader.cs || true)"
-          echo "DictionaryForOtherMods 剩余未注释行数: $(grep -c '^[[:space:]]*((ClothingData)clothingData)\.DictionaryForOtherMods' src/ElytraClothingBlock.cs || true)"
-          grep -n "DictionaryForOtherMods\|RegisterAccessoryClothingData" src/ElytraClothingBlock.cs || true
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
           ls -l src
+
+      - name: Add diagnostics
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          def patch(path, pairs):
+              p = pathlib.Path(path)
+              if not p.exists():
+                  print("MISSING", path)
+                  return
+              s = p.read_text(encoding='utf-8')
+              for old, new in pairs:
+                  if old in s:
+                      s = s.replace(old, new, 1)
+                      print("OK   ", path, "->", old[:35].replace("\n", " "))
+                  else:
+                      print("NOTFOUND", path, "->", old[:35].replace("\n", " "))
+              p.write_text(s, encoding='utf-8')
+
+          patch('src/ElytronModLoader.cs', [
+              ('public ElytronModLoader()',
+               'static ElytronModLoader() { Log.Information("[ElytronDiag] static ctor"); }\n\tpublic ElytronModLoader()'),
+              ('public ElytronModLoader()\n\t{',
+               'public ElytronModLoader()\n\t{\n\t\tLog.Information("[ElytronDiag] loader ctor");'),
+          ])
+
+          patch('src/BlueprintBlock.cs', [
+              ('((Block)this).DefaultDisplayName = "鞘翅残片";',
+               'Log.Information("[ElytronDiag] BlueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅残片";'),
+          ])
+
+          patch('src/ElytrablueprintBlock.cs', [
+              ('((Block)this).DefaultDisplayName = "鞘翅蓝图";',
+               'Log.Information("[ElytronDiag] ElytrablueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅蓝图";'),
+          ])
+
+          patch('src/ElytraClothingBlock.cs', [
+              ('base.DefaultDisplayName = "鞘翅";',
+               'Log.Information("[ElytronDiag] ElytraClothingBlock ctor");\n\t\tbase.DefaultDisplayName = "鞘翅";'),
+          ])
+          PY
 
       - name: Build mod
         run: |
