@@ -18,7 +18,7 @@ jobs:
         run: |
           git config --global http.version HTTP/1.1
           ok=0
-          for TAG in API_1.9.3 SCAPI1.9; do
+          for TAG in API_1.9.3.2_MP API_1.9.3.1_MP API_1.9.3; do
             echo "== 尝试 $TAG =="
             rm -rf api
             if git clone --depth 1 --single-branch -b "$TAG" https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
@@ -29,6 +29,7 @@ jobs:
             sleep 5
           done
           if [ "$ok" != "1" ]; then exit 1; fi
+          grep -m1 "APIVersionString" api/Survivalcraft/ModsManager/ModsManager.cs || true
 
       - name: Build API
         run: |
@@ -64,15 +65,14 @@ jobs:
           def patch(path, pairs):
               p = pathlib.Path(path)
               if not p.exists():
-                  print("MISSING", path)
-                  return
+                  print("MISSING", path); return
               s = p.read_text(encoding='utf-8')
               for old, new in pairs:
                   if old in s:
                       s = s.replace(old, new, 1)
-                      print("OK   ", path, "->", old[:35].replace("\n", " "))
+                      print("OK", path)
                   else:
-                      print("NOTFOUND", path, "->", old[:35].replace("\n", " "))
+                      print("NOTFOUND", path, old[:30].replace("\n", " "))
               p.write_text(s, encoding='utf-8')
 
           patch('src/ElytronModLoader.cs', [
@@ -81,17 +81,14 @@ jobs:
               ('public ElytronModLoader()\n\t{',
                'public ElytronModLoader()\n\t{\n\t\tLog.Information("[ElytronDiag] loader ctor");'),
           ])
-
           patch('src/BlueprintBlock.cs', [
               ('((Block)this).DefaultDisplayName = "鞘翅残片";',
                'Log.Information("[ElytronDiag] BlueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅残片";'),
           ])
-
           patch('src/ElytrablueprintBlock.cs', [
               ('((Block)this).DefaultDisplayName = "鞘翅蓝图";',
                'Log.Information("[ElytronDiag] ElytrablueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅蓝图";'),
           ])
-
           patch('src/ElytraClothingBlock.cs', [
               ('base.DefaultDisplayName = "鞘翅";',
                'Log.Information("[ElytronDiag] ElytraClothingBlock ctor");\n\t\tbase.DefaultDisplayName = "鞘翅";'),
@@ -101,6 +98,7 @@ jobs:
       - name: Build mod
         run: |
           BIN=$(dirname "$(find api -path '*bin/Release*' -name Survivalcraft.dll | head -1)")
+          echo "API bin: $BIN"
           dotnet build Elytron.csproj -c Release -p:ApiBin=$PWD/$BIN -o out --nologo
 
       - name: Pack netmod
