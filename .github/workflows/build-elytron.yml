@@ -59,21 +59,74 @@ jobs:
             mv src/ElytronModLoader.cs src/_ElytronModLoader.cs.bak
           fi
 
+          echo "== 把 ContentManager.Get 换成反射版 =="
+          sed -i 's/ContentManager\.Get</ContentFix.Get</g' src/*.cs || true
+          grep -rn "ContentFix.Get\|ContentManager.Get" src/*.cs || true
+
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
           ls -l src
 
-      - name: Add static Index fields
+      - name: Add ContentFix and Index fields
         run: |
           python3 - <<'PY'
           import pathlib
+
+          content = '''using System;
+using System.Reflection;
+using Engine;
+using Engine.Graphics;
+using Game;
+
+namespace Elytron
+{
+    public static class ContentFix
+    {
+        public static T Get<T>(string name) where T : class
+        {
+            try
+            {
+                MethodInfo def = null;
+                foreach (MethodInfo m in typeof(ContentManager).GetMethods())
+                {
+                    if (m.Name != "Get" || !m.IsGenericMethodDefinition) continue;
+                    if (m.GetGenericArguments().Length != 1) continue;
+                    ParameterInfo[] ps = m.GetParameters();
+                    if (ps.Length == 0 || ps[0].ParameterType != typeof(string)) continue;
+                    if (def == null || ps.Length < def.GetParameters().Length) def = m;
+                }
+                if (def == null) return null;
+                MethodInfo closed = def.MakeGenericMethod(typeof(T));
+                ParameterInfo[] cps = closed.GetParameters();
+                object[] args = new object[cps.Length];
+                args[0] = name;
+                for (int i = 1; i < cps.Length; i++)
+                {
+                    Type t = cps[i].ParameterType;
+                    if (t.IsByRef) t = t.GetElementType();
+                    if (t == typeof(bool)) args[i] = false;
+                    else if (t.IsValueType) args[i] = Activator.CreateInstance(t);
+                    else args[i] = null;
+                }
+                return closed.Invoke(null, args) as T;
+            }
+            catch (Exception e)
+            {
+                Log.Warning("[Elytron] ContentFix.Get failed: " + name + " : " + e.Message);
+                return null;
+            }
+        }
+    }
+}
+'''
+          pathlib.Path('src/ContentFix.cs').write_text(content, encoding='utf-8')
+          print('wrote ContentFix.cs')
 
           targets = [
               ('src/BlueprintBlock.cs', 'public class BlueprintBlock : FlatBlock', 320),
               ('src/ElytrablueprintBlock.cs', 'public class ElytrablueprintBlock : FlatBlock', 321),
               ('src/ElytraClothingBlock.cs', 'public class ElytraClothingBlock : Block', 322),
           ]
-
           for path, decl, index in targets:
               p = pathlib.Path(path)
               if not p.exists():
