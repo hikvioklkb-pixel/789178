@@ -29,7 +29,6 @@ jobs:
             sleep 5
           done
           if [ "$ok" != "1" ]; then exit 1; fi
-          grep -m1 "APIVersionString" api/Survivalcraft/ModsManager/ModsManager.cs || true
 
       - name: Build API
         run: |
@@ -51,47 +50,43 @@ jobs:
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
 
-          echo "== 注释 DictionaryForOtherMods 相关（避免 Initialize 抛空引用）=="
+          echo "== 注释 DictionaryForOtherMods 相关 =="
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)((ClothingData)clothingData)\.DictionaryForOtherMods/\1\/\/ &/' src/ElytraClothingBlock.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)ComponentElytraAccessory\.RegisterAccessoryClothingData/\1\/\/ &/' src/ElytraClothingBlock.cs
 
           echo "== 暂时移除 ElytronModLoader =="
           if [ -f src/ElytronModLoader.cs ]; then
             mv src/ElytronModLoader.cs src/_ElytronModLoader.cs.bak
-            echo "已移除"
           fi
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
           ls -l src
 
-      - name: Add diagnostics
+      - name: Add static Index fields
         run: |
           python3 - <<'PY'
           import pathlib
-          def patch(path, pairs):
-              p = pathlib.Path(path)
-              if not p.exists(): print("MISSING", path); return
-              s = p.read_text(encoding='utf-8')
-              for old, new in pairs:
-                  if old in s:
-                      s = s.replace(old, new, 1); print("OK", path)
-                  else:
-                      print("NOTFOUND", path, old[:30].replace("\n"," "))
-              p.write_text(s, encoding='utf-8')
 
-          patch('src/BlueprintBlock.cs', [
-              ('((Block)this).DefaultDisplayName = "鞘翅残片";',
-               'Log.Information("[ElytronDiag] BlueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅残片";'),
-          ])
-          patch('src/ElytrablueprintBlock.cs', [
-              ('((Block)this).DefaultDisplayName = "鞘翅蓝图";',
-               'Log.Information("[ElytronDiag] ElytrablueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅蓝图";'),
-          ])
-          patch('src/ElytraClothingBlock.cs', [
-              ('base.DefaultDisplayName = "鞘翅";',
-               'Log.Information("[ElytronDiag] ElytraClothingBlock ctor");\n\t\tbase.DefaultDisplayName = "鞘翅";'),
-          ])
+          targets = [
+              ('src/BlueprintBlock.cs', 'public class BlueprintBlock : FlatBlock', 3000),
+              ('src/ElytrablueprintBlock.cs', 'public class ElytrablueprintBlock : FlatBlock', 3001),
+              ('src/ElytraClothingBlock.cs', 'public class ElytraClothingBlock : Block', 322),
+          ]
+
+          for path, decl, index in targets:
+              p = pathlib.Path(path)
+              if not p.exists():
+                  print('MISSING', path); continue
+              s = p.read_text(encoding='utf-8')
+              old = decl + '\n{'
+              new = decl + '\n{\n\tpublic static int Index = ' + str(index) + ';\n'
+              if old in s:
+                  s = s.replace(old, new, 1)
+                  p.write_text(s, encoding='utf-8')
+                  print('OK', path, 'Index =', index)
+              else:
+                  print('NOTFOUND', path)
           PY
 
       - name: Build mod
