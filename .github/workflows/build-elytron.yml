@@ -18,7 +18,7 @@ jobs:
         run: |
           git config --global http.version HTTP/1.1
           ok=0
-          for TAG in API_1.9.3.2_MP API_1.9.3.1_MP API_1.9.3; do
+          for TAG in API_1.9.3.2_MP API_1.9.3.1_MP; do
             echo "== 尝试 $TAG =="
             rm -rf api
             if git clone --depth 1 --single-branch -b "$TAG" https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
@@ -50,8 +50,16 @@ jobs:
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
-          [ -f src/ElytronModLoader.cs ] && sed -i 's/public override bool OnPlayerSpawned(SpawnMode spawnMode/public override bool OnPlayerSpawned(PlayerData.SpawnMode spawnMode/' src/ElytronModLoader.cs
-          [ -f src/ElytronModLoader.cs ] && sed -i 's/^[[:space:]]*ModsManager\.RegisterHook(/\/\/ &/' src/ElytronModLoader.cs
+
+          echo "== 注释 DictionaryForOtherMods 相关（避免 Initialize 抛空引用）=="
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)((ClothingData)clothingData)\.DictionaryForOtherMods/\1\/\/ &/' src/ElytraClothingBlock.cs
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)ComponentElytraAccessory\.RegisterAccessoryClothingData/\1\/\/ &/' src/ElytraClothingBlock.cs
+
+          echo "== 暂时移除 ElytronModLoader =="
+          if [ -f src/ElytronModLoader.cs ]; then
+            mv src/ElytronModLoader.cs src/_ElytronModLoader.cs.bak
+            echo "已移除"
+          fi
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
@@ -61,26 +69,17 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib
-
           def patch(path, pairs):
               p = pathlib.Path(path)
-              if not p.exists():
-                  print("MISSING", path); return
+              if not p.exists(): print("MISSING", path); return
               s = p.read_text(encoding='utf-8')
               for old, new in pairs:
                   if old in s:
-                      s = s.replace(old, new, 1)
-                      print("OK", path)
+                      s = s.replace(old, new, 1); print("OK", path)
                   else:
-                      print("NOTFOUND", path, old[:30].replace("\n", " "))
+                      print("NOTFOUND", path, old[:30].replace("\n"," "))
               p.write_text(s, encoding='utf-8')
 
-          patch('src/ElytronModLoader.cs', [
-              ('public ElytronModLoader()',
-               'static ElytronModLoader() { Log.Information("[ElytronDiag] static ctor"); }\n\tpublic ElytronModLoader()'),
-              ('public ElytronModLoader()\n\t{',
-               'public ElytronModLoader()\n\t{\n\t\tLog.Information("[ElytronDiag] loader ctor");'),
-          ])
           patch('src/BlueprintBlock.cs', [
               ('((Block)this).DefaultDisplayName = "鞘翅残片";',
                'Log.Information("[ElytronDiag] BlueprintBlock ctor");\n\t\t((Block)this).DefaultDisplayName = "鞘翅残片";'),
@@ -98,7 +97,6 @@ jobs:
       - name: Build mod
         run: |
           BIN=$(dirname "$(find api -path '*bin/Release*' -name Survivalcraft.dll | head -1)")
-          echo "API bin: $BIN"
           dotnet build Elytron.csproj -c Release -p:ApiBin=$PWD/$BIN -o out --nologo
 
       - name: Pack netmod
