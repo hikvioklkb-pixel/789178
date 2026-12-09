@@ -18,7 +18,7 @@ jobs:
         run: |
           git config --global http.version HTTP/1.1
           ok=0
-          for TAG in API_1.9.3 API_1.9.5.1_MP SCAPI1.9; do
+          for TAG in API_1.9.3 SCAPI1.9; do
             echo "== 尝试 $TAG =="
             rm -rf api
             if git clone --depth 1 --single-branch -b "$TAG" https://gitee.com/SC-SPM/SurvivalcraftApi.git api; then
@@ -29,7 +29,6 @@ jobs:
             sleep 5
           done
           if [ "$ok" != "1" ]; then exit 1; fi
-          grep -m1 "APIVersionString" api/Survivalcraft/ModsManager/ModsManager.cs || true
 
       - name: Build API
         run: |
@@ -46,15 +45,24 @@ jobs:
             find tmp_src -name '*.cs' -exec cp {} src/ \;
           fi
 
+          echo "== 基础修补 =="
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
           [ -f src/ElytronModLoader.cs ] && sed -i 's/public override bool OnPlayerSpawned(SpawnMode spawnMode/public override bool OnPlayerSpawned(PlayerData.SpawnMode spawnMode/' src/ElytronModLoader.cs
 
+          echo "== 注释 RegisterHook =="
           [ -f src/ElytronModLoader.cs ] && sed -i 's/^[[:space:]]*ModsManager\.RegisterHook(/\/\/ &/' src/ElytronModLoader.cs
-          CNT=$(grep -c '^[[:space:]]*ModsManager\.RegisterHook' src/ElytronModLoader.cs || true)
-          echo "未注释的 RegisterHook 行数: ${CNT:-0}"
+
+          echo "== 注释 DictionaryForOtherMods 相关 =="
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)((ClothingData)clothingData)\.DictionaryForOtherMods/\1\/\/ &/' src/ElytraClothingBlock.cs
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/^\([[:space:]]*\)ComponentElytraAccessory\.RegisterAccessoryClothingData/\1\/\/ &/' src/ElytraClothingBlock.cs
+
+          echo "== 检查 =="
+          echo "RegisterHook 未注释行数: $(grep -c '^[[:space:]]*ModsManager\.RegisterHook' src/ElytronModLoader.cs || true)"
+          echo "DictionaryForOtherMods 剩余未注释行数: $(grep -c '^[[:space:]]*((ClothingData)clothingData)\.DictionaryForOtherMods' src/ElytraClothingBlock.cs || true)"
+          grep -n "DictionaryForOtherMods\|RegisterAccessoryClothingData" src/ElytraClothingBlock.cs || true
 
           shopt -s nullglob
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
@@ -63,25 +71,7 @@ jobs:
       - name: Build mod
         run: |
           BIN=$(dirname "$(find api -path '*bin/Release*' -name Survivalcraft.dll | head -1)")
-          echo "API bin: $BIN"
           dotnet build Elytron.csproj -c Release -p:ApiBin=$PWD/$BIN -o out --nologo
-
-      - name: Inspect assemblies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mono-utils >/dev/null
-          echo "======== Elytron.dll 自身 ========"
-          monodis --assembly out/Elytron.dll | head -25
-          echo "======== Elytron.dll 引用的程序集 ========"
-          monodis --assemblyref out/Elytron.dll | head -60
-          if [ -f ref/SakuraTree.dll ]; then
-            echo "======== 樱花树.dll 自身 ========"
-            monodis --assembly ref/SakuraTree.dll | head -25
-            echo "======== 樱花树.dll 引用的程序集 ========"
-            monodis --assemblyref ref/SakuraTree.dll | head -60
-          else
-            echo "没有 ref/SakuraTree.dll"
-          fi
 
       - name: Pack netmod
         run: |
