@@ -69,8 +69,8 @@ jobs:
           import pathlib
 
           targets = [
-              ('src/BlueprintBlock.cs', 'public class BlueprintBlock : FlatBlock', 3000),
-              ('src/ElytrablueprintBlock.cs', 'public class ElytrablueprintBlock : FlatBlock', 3001),
+              ('src/BlueprintBlock.cs', 'public class BlueprintBlock : FlatBlock', 320),
+              ('src/ElytrablueprintBlock.cs', 'public class ElytrablueprintBlock : FlatBlock', 321),
               ('src/ElytraClothingBlock.cs', 'public class ElytraClothingBlock : Block', 322),
           ]
 
