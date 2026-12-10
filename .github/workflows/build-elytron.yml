@@ -47,7 +47,53 @@ jobs:
 
           cp ContentFix.cs src/ContentFix.cs
 
+          cat > src/ElytraModelHelper.cs <<'EOF'
+          using System;
+          using Engine.Graphics;
+
+          namespace Elytron
+          {
+              public static class ElytraModelHelper
+              {
+                  public static ModelMesh FindMesh(Model model, string name, params string[] aliases)
+                  {
+                      if (model == null) return null;
+
+                      foreach (ModelMesh mesh in model.Meshes)
+                      {
+                          if (mesh != null && !string.IsNullOrEmpty(mesh.Name) &&
+                              mesh.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                          {
+                              return mesh;
+                          }
+                      }
+
+                      foreach (string alias in aliases)
+                      {
+                          if (string.IsNullOrEmpty(alias)) continue;
+
+                          foreach (ModelMesh mesh in model.Meshes)
+                          {
+                              if (mesh != null && !string.IsNullOrEmpty(mesh.Name) &&
+                                  mesh.Name.IndexOf(alias, StringComparison.OrdinalIgnoreCase) >= 0)
+                              {
+                                  return mesh;
+                              }
+                          }
+                      }
+
+                      return null;
+                  }
+              }
+          }
+          EOF
+
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
+          [ -f src/CairnBlock.cs ] && sed -i 's/public static int Index = 258;/public new static int Index = Game.CairnBlock.Index;/' src/CairnBlock.cs
+
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/model\.FindMesh("Retract", true)/ElytraModelHelper.FindMesh(model, "Retract", "mesh_input_001", "mesh_input.001")/' src/ElytraClothingBlock.cs
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/model\.FindMesh("Expand", true)/ElytraModelHelper.FindMesh(model, "Expand", "mesh_input_003", "mesh_input.003")/' src/ElytraClothingBlock.cs
+
           [ -f src/ComponentGliding.cs ] && sed -i 's/ClothingSlot\.op_Implicit(i)/(ClothingSlot)i/' src/ComponentGliding.cs
           [ -f src/ComponentGliding.cs ] && sed -i 's/(Nullable)//g' src/ComponentGliding.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/((ClothingData)(clothingData?))\.Texture != null/clothingData != null \&\& clothingData.Texture != null/' src/ElytraClothingBlock.cs
@@ -59,11 +105,6 @@ jobs:
           echo "== 移除 ElytronModLoader =="
           if [ -f src/ElytronModLoader.cs ]; then
             mv src/ElytronModLoader.cs src/_ElytronModLoader.cs.bak
-          fi
-
-          echo "== 排除 CairnBlock =="
-          if [ -f src/CairnBlock.cs ]; then
-            mv src/CairnBlock.cs src/_CairnBlock.cs.bak
           fi
 
           echo "== ContentManager.Get -> ContentFix.Get =="
