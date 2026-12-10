@@ -61,6 +61,11 @@ jobs:
             mv src/ElytronModLoader.cs src/_ElytronModLoader.cs.bak
           fi
 
+          echo "== 排除 CairnBlock =="
+          if [ -f src/CairnBlock.cs ]; then
+            mv src/CairnBlock.cs src/_CairnBlock.cs.bak
+          fi
+
           echo "== ContentManager.Get -> ContentFix.Get =="
           sed -i 's/ContentManager\.Get</ContentFix.Get</g' src/*.cs || true
           grep -rn "ContentFix.Get\|ContentManager.Get" src/*.cs || true
