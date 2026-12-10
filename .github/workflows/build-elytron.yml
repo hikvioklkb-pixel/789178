@@ -107,9 +107,21 @@ jobs:
 
       - name: Pack netmod
         run: |
-          mkdir -p pack
+          rm -rf pack
+          mkdir -p pack/Assets
           cp out/Elytron.dll pack/
-          if [ -d Assets ]; then cp -r Assets/. pack/; fi
+          cp -r Assets/. pack/Assets/
+
+          if [ -f Assets/modinfo.json ]; then
+            cp Assets/modinfo.json pack/modinfo.json
+            rm -f pack/Assets/modinfo.json
+          elif [ -f modinfo.json ]; then
+            cp modinfo.json pack/modinfo.json
+          fi
+
+          echo "== netmod 文件结构 =="
+          find pack -type f | sort
+
           cd pack && zip -r ../Elytron.netmod .
 
       - uses: actions/upload-artifact@v4
