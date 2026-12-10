@@ -112,7 +112,8 @@ jobs:
                   {
                       if (__instance == null || dropValues == null) return;
                       if (toolLevel < __instance.RequiredToolLevel) return;
-                      if (new Random().NextDouble() >= 0.8) return;
+                      if (new System.Random().NextDouble() >= 0.8) return;
+
 
                       dropValues.Add(new BlockDropValue
                       {
@@ -176,7 +177,7 @@ jobs:
               new = decl + '\n{\n\tpublic static int Index = ' + str(index) + ';\n'
               if old in s:
                   s = s.replace(old, new, 1)
-                  p.write_text(s, encoding='utf-8')
+        p.write_text(s, encoding='utf-8')
                   print('OK', path, 'Index =', index)
               else:
                   print('NOTFOUND', path)
