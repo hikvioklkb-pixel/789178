@@ -176,7 +176,7 @@ jobs:
               new = decl + '\n{\n\tpublic static int Index = ' + str(index) + ';\n'
               if old in s:
                   s = s.replace(old, new, 1)
-                  p.write_text(s, encoding='utf-8')
+        p.write_text(s, encoding='utf-8')
                   print('OK', path, 'Index =', index)
               else:
                   print('NOTFOUND', path)
@@ -193,14 +193,14 @@ jobs:
           mkdir -p pack/Assets
           cp out/Elytron.dll pack/
           cp -r Assets/. pack/Assets/
-      
+
           if [ -f Assets/modinfo.json ]; then
             cp Assets/modinfo.json pack/modinfo.json
             rm -f pack/Assets/modinfo.json
           elif [ -f modinfo.json ]; then
             cp modinfo.json pack/modinfo.json
           fi
-          
+
           echo "== netmod 文件结构 =="
           find pack -type f | sort
 
