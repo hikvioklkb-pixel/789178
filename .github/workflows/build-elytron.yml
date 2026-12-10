@@ -88,8 +88,44 @@ jobs:
           }
           EOF
 
+          cat > src/ElytronHooks.cs <<'EOF'
+          using System;
+          using System.Collections.Generic;
+          using Engine;
+          using Game;
+          using HarmonyLib;
+
+          namespace Elytron
+          {
+              public class ElytronModLoader : ModLoader
+              {
+                  public override void __ModInitialize()
+                  {
+                      new Harmony("Elytron.CairnDrop").PatchAll();
+                  }
+              }
+
+              [HarmonyPatch(typeof(Game.CairnBlock), "GetDropValues")]
+              public static class CairnDropPatch
+              {
+                  public static void Postfix(Game.CairnBlock __instance, int toolLevel, List<BlockDropValue> dropValues)
+                  {
+                      if (__instance == null || dropValues == null) return;
+                      if (toolLevel < __instance.RequiredToolLevel) return;
+                      if (new Random().NextDouble() >= 0.8) return;
+
+                      dropValues.Add(new BlockDropValue
+                      {
+                          Value = Terrain.MakeBlockValue(BlocksManager.GetBlockIndex<BlueprintBlock>(false, false)),
+                          Count = 1
+                      });
+                  }
+              }
+          }
+          EOF
+
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
-          [ -f src/CairnBlock.cs ] && sed -i 's/public static int Index = 258;/public new static int Index = Game.CairnBlock.Index;/' src/CairnBlock.cs
+          [ -f src/ElytraClothingBlock.cs ] && sed -i 's/public class ElytraClothingBlock : Block/public class ElytraClothingBlock : ClothingBlock/' src/ElytraClothingBlock.cs
 
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/model\.FindMesh("Retract", true)/ElytraModelHelper.FindMesh(model, "Retract", "mesh_input_001", "mesh_input.001")/' src/ElytraClothingBlock.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/model\.FindMesh("Expand", true)/ElytraModelHelper.FindMesh(model, "Expand", "mesh_input_003", "mesh_input.003")/' src/ElytraClothingBlock.cs
@@ -105,6 +141,11 @@ jobs:
           echo "== 移除 ElytronModLoader =="
           if [ -f src/ElytronModLoader.cs ]; then
             mv src/ElytronModLoader.cs src/_ElytronModLoader.cs.bak
+          fi
+
+          echo "== 排除 CairnBlock =="
+          if [ -f src/CairnBlock.cs ]; then
+            mv src/CairnBlock.cs src/_CairnBlock.cs.bak
           fi
 
           echo "== ContentManager.Get -> ContentFix.Get =="
@@ -123,7 +164,7 @@ jobs:
           targets = [
               ('src/BlueprintBlock.cs', 'public class BlueprintBlock : FlatBlock', 320),
               ('src/ElytrablueprintBlock.cs', 'public class ElytrablueprintBlock : FlatBlock', 321),
-              ('src/ElytraClothingBlock.cs', 'public class ElytraClothingBlock : Block', 322),
+              ('src/ElytraClothingBlock.cs', 'public class ElytraClothingBlock : ClothingBlock', 322),
           ]
 
           for path, decl, index in targets:
@@ -135,7 +176,6 @@ jobs:
               new = decl + '\n{\n\tpublic static int Index = ' + str(index) + ';\n'
               if old in s:
                   s = s.replace(old, new, 1)
-                  p.write_text(s, encoding='utf-8')
                   print('OK', path, 'Index =', index)
               else:
                   print('NOTFOUND', path)
@@ -158,8 +198,9 @@ jobs:
             rm -f pack/Assets/modinfo.json
           elif [ -f modinfo.json ]; then
             cp modinfo.json pack/modinfo.json
-          fi
-
+          fi  
+           
+           
           echo "== netmod 文件结构 =="
           find pack -type f | sort
 
@@ -170,4 +211,4 @@ jobs:
           name: Elytron-build
           path: |
             out/Elytron.dll
-            Elytron.netmod
+            Elytron.netmod                  
