@@ -190,7 +190,6 @@ jobs:
           find pack -type f | sort
 
           cd pack && zip -r ../Elytron.netmod .
-        cd pack && zip -r ../Elytron.netmod .
 
       - uses: actions/upload-artifact@v4
         with:
