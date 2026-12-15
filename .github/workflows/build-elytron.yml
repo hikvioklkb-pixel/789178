@@ -87,41 +87,6 @@ jobs:
               }
           }
           EOF
-          
-          using System;
-          using System.Collections.Generic;
-          using Engine;
-          using Game;
-          using HarmonyLib;
-
-          namespace Elytron
-          {
-              public class ElytronModLoader : ModLoader
-              {
-                  public override void __ModInitialize()
-                  {
-                      new Harmony("Elytron.CairnDrop").PatchAll();
-                  }
-              }
-
-              [HarmonyPatch(typeof(Game.CairnBlock), "GetDropValues")]
-              public static class CairnDropPatch
-              {
-                  public static void Postfix(Game.CairnBlock __instance, int toolLevel, List<BlockDropValue> dropValues)
-                  {
-                      if (__instance == null || dropValues == null) return;
-                      if (toolLevel < __instance.RequiredToolLevel) return;
-                      if (__instance.Random.Float(0f, 1f) >= 0.8f) return;
-
-                      dropValues.Add(new BlockDropValue
-                      {
-                          Value = Terrain.MakeBlockValue(BlocksManager.GetBlockIndex<BlueprintBlock>(false, false)),
-                          Count = 1
-                      });
-                  }
-              }
-          }
-          EOF
 
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/public class ElytraClothingBlock : Block/public class ElytraClothingBlock : ClothingBlock/' src/ElytraClothingBlock.cs
