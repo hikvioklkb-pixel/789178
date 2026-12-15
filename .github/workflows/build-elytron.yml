@@ -173,24 +173,25 @@ jobs:
           BIN=$(dirname "$(find api -path '*bin/Release*' -name Survivalcraft.dll | head -1)")
           dotnet build Elytron.csproj -c Release -p:ApiBin=$PWD/$BIN -o out --nologo
 
-      - name: Pack netmod
-        run: |
+            - name: Pack netmod
+          run: 
           rm -rf pack
           mkdir -p pack/Assets
           cp out/Elytron.dll pack/
           cp -r Assets/. pack/Assets/
-          
+
           if [ -f Assets/modinfo.json ]; then
             cp Assets/modinfo.json pack/modinfo.json
             rm -f pack/Assets/modinfo.json
           elif [ -f modinfo.json ]; then
             cp modinfo.json pack/modinfo.json
           fi
+
           echo "== netmod 文件结构 =="
           find pack -type f | sort
 
           cd pack && zip -r ../Elytron.netmod .
-          cd pack && zip -r ../Elytron.netmod .
+
 
       - uses: actions/upload-artifact@v4
         with:
