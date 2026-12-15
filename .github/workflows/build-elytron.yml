@@ -157,16 +157,17 @@ jobs:
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
           ls -l src
 
-      - name: Add static Index fields
+            - name: Add static Index fields
         run: |
-          python3 - <<'PY'
-          import pathlib
-
-          targets = [
-              ('src/BlueprintBlock.cs', 'public class BlueprintBlock : FlatBlock', 320),
-              ('src/ElytrablueprintBlock.cs', 'public class ElytrablueprintBlock : FlatBlock', 321),
-              ('src/ElytraClothingBlock.cs', 'public class ElytraClothingBlock : ClothingBlock', 322),
-          ]
+          if [ -f src/BlueprintBlock.cs ]; then
+            perl -0pi -e 's/(public class BlueprintBlock : FlatBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 320;/' src/BlueprintBlock.cs
+          fi
+          if [ -f src/ElytrablueprintBlock.cs ]; then
+            perl -0pi -e 's/(public class ElytrablueprintBlock : FlatBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 321;/' src/ElytrablueprintBlock.cs
+          fi
+          if [ -f src/ElytraClothingBlock.cs ]; then
+            perl -0pi -e 's/(public class ElytraClothingBlock : ClothingBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 322;/' src/ElytraClothingBlock.cs
+          fi
 
           for path, decl, index in targets:
               p = pathlib.Path(path)
