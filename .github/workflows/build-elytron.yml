@@ -112,8 +112,7 @@ jobs:
                   {
                       if (__instance == null || dropValues == null) return;
                       if (toolLevel < __instance.RequiredToolLevel) return;
-                      if (new System.Random().NextDouble() >= 0.8) return;
-
+                      if (__instance.Random.Float(0f, 1f) >= 0.8f) return;
 
                       dropValues.Add(new BlockDropValue
                       {
@@ -157,7 +156,7 @@ jobs:
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
           ls -l src
 
-                  - name: Add static Index fields
+      - name: Add static Index fields
         run: |
           if [ -f src/BlueprintBlock.cs ]; then
             perl -0pi -e 's/(public class BlueprintBlock : FlatBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 320;/' src/BlueprintBlock.cs
@@ -180,18 +179,18 @@ jobs:
           mkdir -p pack/Assets
           cp out/Elytron.dll pack/
           cp -r Assets/. pack/Assets/
-
+          
           if [ -f Assets/modinfo.json ]; then
             cp Assets/modinfo.json pack/modinfo.json
             rm -f pack/Assets/modinfo.json
           elif [ -f modinfo.json ]; then
             cp modinfo.json pack/modinfo.json
           fi
-
           echo "== netmod 文件结构 =="
           find pack -type f | sort
 
           cd pack && zip -r ../Elytron.netmod .
+        cd pack && zip -r ../Elytron.netmod .
 
       - uses: actions/upload-artifact@v4
         with:
