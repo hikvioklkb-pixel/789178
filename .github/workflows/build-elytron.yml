@@ -87,8 +87,7 @@ jobs:
               }
           }
           EOF
-
-          cat > src/ElytronHooks.cs <<'EOF'
+          
           using System;
           using System.Collections.Generic;
           using Engine;
