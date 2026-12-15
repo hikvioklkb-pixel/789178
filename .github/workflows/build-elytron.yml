@@ -157,7 +157,7 @@ jobs:
           for f in src/*.txt; do mv "$f" "${f%.txt}.cs"; done
           ls -l src
 
-            - name: Add static Index fields
+                  - name: Add static Index fields
         run: |
           if [ -f src/BlueprintBlock.cs ]; then
             perl -0pi -e 's/(public class BlueprintBlock : FlatBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 320;/' src/BlueprintBlock.cs
@@ -168,21 +168,6 @@ jobs:
           if [ -f src/ElytraClothingBlock.cs ]; then
             perl -0pi -e 's/(public class ElytraClothingBlock : ClothingBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 322;/' src/ElytraClothingBlock.cs
           fi
-
-          for path, decl, index in targets:
-              p = pathlib.Path(path)
-              if not p.exists():
-                  print('MISSING', path); continue
-              s = p.read_text(encoding='utf-8')
-              old = decl + '\n{'
-              new = decl + '\n{\n\tpublic static int Index = ' + str(index) + ';\n'
-              if old in s:
-                  s = s.replace(old, new, 1)
-        p.write_text(s, encoding='utf-8')
-                  print('OK', path, 'Index =', index)
-              else:
-                  print('NOTFOUND', path)
-          PY
 
       - name: Build mod
         run: |
