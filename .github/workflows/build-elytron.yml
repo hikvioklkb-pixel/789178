@@ -128,7 +128,7 @@ jobs:
             perl -0pi -e 's/(public class ElytrablueprintBlock : FlatBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 321;/' src/ElytrablueprintBlock.cs
           fi
           if [ -f src/ElytraClothingBlock.cs ]; then
-            perl -0pi -e 's/(public class ElytraClothingBlock : ClothingBlock\s*\n\s*\{)/$1\n\tpublic static int Index = 322;/' src/ElytraClothingBlock.cs
+            perl -0pi -e 's/(public class ElytraClothingBlock : Block\s*\n\s*\{)/$1\n\tpublic static int Index = 322;/' src/ElytraClothingBlock.cs
           fi
 
       - name: Build mod
