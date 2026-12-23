@@ -89,6 +89,7 @@ jobs:
           EOF
 
           [ -f src/CairnBlock.cs ] && sed -i 's/class CairnBlock : CairnBlock/class CairnBlock : Game.CairnBlock/' src/CairnBlock.cs
+          [ -f src/CairnBlock.cs ] && sed -i 's/public static int Index = 258;/public new static int Index = 258;/' src/CairnBlock.cs
 
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/model\.FindMesh("Retract", true)/ElytraModelHelper.FindMesh(model, "Retract", "mesh_input_001", "mesh_input.001")/' src/ElytraClothingBlock.cs
           [ -f src/ElytraClothingBlock.cs ] && sed -i 's/model\.FindMesh("Expand", true)/ElytraModelHelper.FindMesh(model, "Expand", "mesh_input_003", "mesh_input.003")/' src/ElytraClothingBlock.cs
